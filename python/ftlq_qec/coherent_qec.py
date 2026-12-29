@@ -169,6 +169,109 @@ class CoherentQECBenchmark:
         return qc
 
     @staticmethod
+    def build_logical_bell_34q(
+        theta_zz: float = 0.06,
+        over_rot_z: float = 0.05,
+        over_rot_x: float = 0.02,
+        dynamical_decoupling: bool = False,
+        inter_patch_zz: float = 0.02,
+    ) -> Circuit:
+        """34-qubit Fault-Tolerant Alice & Bob Logical Bell Pair |Phi+>_L = (|0_L 0_L> + |1_L 1_L>)/sqrt(2).
+
+        Qubit layout (34 physical qubits = 17,179,869,184 complex amplitudes):
+          - Alice Patch A (17q): data q0..q8,  Z-ancillas q18..q21, X-ancillas q22..q25
+          - Bob   Patch B (17q): data q9..q17, Z-ancillas q26..q29, X-ancillas q30..q33
+
+        Protocol:
+          1. Unitarily prepare Alice in exact rotated surface code logical |+>_L (12 gates + 9 H).
+          2. Unitarily prepare Bob   in exact rotated surface code logical |0>_L (12 gates).
+          3. Apply Transversal Logical CNOT (9 parallel CX(Alice[i], Bob[i])) -> exact |Phi+>_L
+             (all 16 stabilizers == +1, <X_L^A X_L^B> == +1, <Z_L^A Z_L^B> == +1).
+          4. Subject all 18 data qubits (both patches) to non-Clifford coherent noise:
+             - Intra-patch static ZZ crosstalk across all 24 nearest-neighbor couplers
+             - Inter-patch residual ZZ crosstalk during transversal entanglement
+             - Systematic Rz + Rx pulse over-rotations
+             Optionally protected by 4-slice Checkerboard Echo Dynamical Decoupling on both patches.
+          5. Extract ALL 16 surface-code stabilizers (8 Alice + 8 Bob) onto ancillas q18..q33
+             and observe joint reduced density matrices (q22, q30) and (q18, q26).
+        """
+        qc = Circuit(34)
+
+        # 1) Prepare Alice (q0..q8) in exact logical |+>_L via 90-deg rotated dual encoder + H
+        rot90 = [2, 5, 8, 1, 4, 7, 0, 3, 6]
+        for piv, rest in [(2, [1, 4, 5]), (6, [3, 4, 7]), (0, [3]), (8, [5])]:
+            p = rot90[piv]
+            qc.h(p)
+            for t in rest:
+                qc.cx(p, rot90[t])
+        for i in range(9):
+            qc.h(i)
+
+        # 2) Prepare Bob (q9..q17) in exact logical |0>_L
+        for piv, rest in [(2, [1, 4, 5]), (6, [3, 4, 7]), (0, [3]), (8, [5])]:
+            qc.h(9 + piv)
+            for t in rest:
+                qc.cx(9 + piv, 9 + t)
+
+        # 3) Transversal Logical CNOT: Alice (q0..q8) -> Bob (q9..q17) => |Phi+>_L!
+        for i in range(9):
+            qc.cx(i, 9 + i)
+
+        # 4) Coherent-noise idle + crosstalk window (4 slices; optional Checkerboard Echo DD)
+        zz_pairs_local = [
+            (0, 1), (1, 2), (3, 4), (4, 5), (6, 7), (7, 8),
+            (0, 3), (3, 6), (1, 4), (4, 7), (2, 5), (5, 8),
+        ]
+        # Sublattice bipartition across BOTH patches so intra-patch ZZ AND inter-patch ZZ cancel!
+        # Alice: sub_a = (r+c)%2 == 0; Bob: invert parity so Alice[i] and Bob[i] sit on opposite sublattices!
+        sub_a = [q for q in range(9) if ((q // 3) + (q % 3)) % 2 == 0] + [
+            9 + q for q in range(9) if ((q // 3) + (q % 3)) % 2 == 1
+        ]
+        sub_b = [q for q in range(9) if ((q // 3) + (q % 3)) % 2 == 1] + [
+            9 + q for q in range(9) if ((q // 3) + (q % 3)) % 2 == 0
+        ]
+
+        if theta_zz != 0.0 or over_rot_z != 0.0 or over_rot_x != 0.0 or inter_patch_zz != 0.0:
+            for sl in range(4):
+                for q in range(18):
+                    if over_rot_z != 0.0:
+                        qc.rz(over_rot_z * 0.25, q)
+                    if over_rot_x != 0.0:
+                        qc.rx(over_rot_x * 0.25, q)
+                if theta_zz != 0.0:
+                    for off in (0, 9):
+                        for u, v in zz_pairs_local:
+                            qc.rzz(theta_zz * 0.25, off + u, off + v)
+                if inter_patch_zz != 0.0:
+                    for i in range(9):
+                        qc.rzz(inter_patch_zz * 0.25, i, 9 + i)
+                if dynamical_decoupling:
+                    for q in (sub_a if sl % 2 == 0 else sub_b):
+                        qc.x(q)
+
+        # 5) Full 16-stabilizer syndrome extraction on Alice (q18..q25) and Bob (q26..q33)
+        z_stabs_local = [[0, 1, 3, 4], [4, 5, 7, 8], [1, 2], [6, 7]]
+        x_stabs_local = [[1, 2, 4, 5], [3, 4, 6, 7], [0, 3], [5, 8]]
+
+        for off_d, off_z, off_x in [(0, 18, 22), (9, 26, 30)]:
+            for idx, supp in enumerate(z_stabs_local):
+                anc = off_z + idx
+                for dq in supp:
+                    qc.cx(off_d + dq, anc)
+            for idx, supp in enumerate(x_stabs_local):
+                anc = off_x + idx
+                qc.h(anc)
+                for dq in supp:
+                    qc.cx(anc, off_d + dq)
+                qc.h(anc)
+
+        # Zero-copy 2-qubit reduced density matrix observations across Alice & Bob!
+        # Observe (Alice X0 ancilla q22, Bob X0 ancilla q30) and (Alice Z0 ancilla q18, Bob Z0 ancilla q26)
+        qc.observe(22, 30)
+        qc.observe(18, 26)
+        return qc
+
+    @staticmethod
     def verify_against_qiskit_aer(qc: Circuit) -> Dict[str, float]:
         """Cross-verify FTLQ full-wavefunction coherent-noise simulation against Qiskit Aer."""
         from qiskit import QuantumCircuit

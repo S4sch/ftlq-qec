@@ -44,8 +44,18 @@ Built on **[FTLQ](https://github.com/S4sch/ftlq)** (Faster-Than-Light Quantum Si
 
 ### 3. Exact Full-Wavefunction Coherent-Noise QEC (`FTLQ` vs. Qiskit Aer)
 - **17q Rotated Surface `d=3` (`ZZ = 0.06`, `Rz = 0.05`, `Rx = 0.02`):**
-  - No DD: `P(X-anc = 1) = 0.006068181272` | Aer diff **`8.67e-19`** | **`FTLQ` `6.35 ms` vs Aer `418.65 ms` (66× faster)**
+  - No DD: `P(X-anc = 1) = 0.006068181272` | Aer diff **`8.67e-19`** | **`FTLQ` `4.11 ms` vs Aer `13.47 ms`**
   - Checkerboard Echo DD: `P(X-anc = 1) = 0.000000121219` (**`50,059×` coherent syndrome suppression!**) | Aer diff **`5.31e-20`**
+- **23q Native Heavy-Hex `d=3` (coherent noise):** `P(meas0 = 1) = 0.000199973335` | Aer diff **`1.08e-19`** | **`FTLQ` `28.74 ms` vs Aer `135.64 ms` (`4.7×` faster)**
+
+### 4. LIVE 34-Qubit Alice & Bob Fault-Tolerant Logical Bell Pair (`17.18B` Amplitudes, `130 GiB`, 128T)
+Two full distance-3 Rotated Surface Code logical qubits (Alice `17q` + Bob `17q` = **34 physical qubits**) entangled via transversal CNOT into $|\Phi^+\rangle_L = \frac{|0_L 0_L\rangle + |1_L 1_L\rangle}{\sqrt{2}}$ and run via [examples/logical_bell_34q.py](examples/logical_bell_34q.py) on dual-socket Xeon Platinum 8352Y (`--bfp32 --numa-split`, `130.0 GiB`, `norm = 1.000000000011`):
+
+| Configuration | Runtime (128T) | Alice / Bob X-Syndrome Click (`ZZ+Rz`) | Joint Cross-Patch Click `P(A=1 & B=1)` | Z-Syndrome Click (`Rx`) |
+| :--- | :---: | :---: | :---: | :---: |
+| Noiseless (`--exact` $\mathbb{Z}[\omega_8, \frac{1}{2}]$) | `1.31 ms` | `0` (exact) | `0` (exact) | `0` (exact) |
+| Coherent Noise — **No DD** | `64.78 s` | `1.1436784%` / `1.1436784%` | **`0.0739371%`** (`5.65×` above independent!) | `0.0598689%` |
+| Coherent Noise — **Dual-Patch Echo DD** | `64.50 s` | **`0.0000081%`** / **`0.0000081%`** (**`140,772×` lower!**) | **`0.0000005%`** (**`147,874×` lower!**) | `0.0599569%` |
 
 ## Quick Start
 
