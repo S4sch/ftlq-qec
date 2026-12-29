@@ -41,6 +41,7 @@ def build_realistic_34q_bell_finite_pulse(
     over_rot_z: float = 0.05,
     over_rot_x: float = 0.02,
     dynamical_decoupling: bool = True,
+    robust_alternating_sign: bool = False, # True => alternating +X / -X echoes cancel pulse over-rotation eps!
     pulse_overrot_eps: float = 0.018,    # ~0.032% gate infidelity per echo X pulse (sin^2(eps/2) ~ 8e-5..3e-4)
     pulse_duration_frac: float = 0.08,   # finite echo pulse occupies 8% of idle window (ZZ active during pulse!)
     t2_phase_jitter_std: float = 0.035,  # stochastic quasistatic frequency/T2 phase drift per qubit (~1.2 us / 95 us)
@@ -103,9 +104,13 @@ def build_realistic_34q_bell_finite_pulse(
 
         if dynamical_decoupling:
             echo_set = sub_a if (sl % 2 == 0) else sub_b
+            # Robust alternating-sign echo: slices 0,1 use +X (+pi + eps); slices 2,3 use -X (-pi - eps)!
+            # Since each sublattice gets one +X and one -X, systematic pulse over-rotation eps cancels!
+            sgn = (-1.0 if (robust_alternating_sign and sl >= 2) else 1.0)
+            half_ang = sgn * (math.pi * 0.5 + 0.5 * pulse_overrot_eps)
             # Finite-duration echo pulse: half-X -> mid-pulse uncancelled ZZ -> half-X + coherent over-rotation!
             for q in echo_set:
-                qc.rx(math.pi * 0.5 + 0.5 * pulse_overrot_eps, q)
+                qc.rx(half_ang, q)
             # Residual ZZ active DURING the finite echo pulse (cannot fully cancel because qubit is mid-rotation!)
             for off in (0, 9):
                 for u, v in zz_local:
@@ -113,7 +118,7 @@ def build_realistic_34q_bell_finite_pulse(
             for i in range(9):
                 qc.rzz(inter_patch_zz * 0.25 * pulse_duration_frac, i, 9 + i)
             for q in echo_set:
-                qc.rx(math.pi * 0.5 + 0.5 * pulse_overrot_eps, q)
+                qc.rx(half_ang, q)
 
     # 5) Extract all 16 stabilizers (8 Alice + 8 Bob)
     z_stabs = [[0, 1, 3, 4], [4, 5, 7, 8], [1, 2], [6, 7]]
@@ -358,14 +363,20 @@ def main() -> None:
     # Part C: LIVE 34-Qubit Alice & Bob Logical Bell Pair with Realistic Finite-Pulse DD + Fast T2 Jitter!
     print("\n[3/3] LIVE 34-Qubit Alice & Bob Bell Pair — Realistic Finite-Pulse Echo DD + Fast T2 Jitter (128T)")
     sim34 = Simulator(backend="bfp32")
-    for label, dd_on in [("No DD (realistic T2+ZZ)", False), ("Finite-Pulse Echo DD (realistic T2+ZZ)", True)]:
-        qc = build_realistic_34q_bell_finite_pulse(dynamical_decoupling=dd_on, seed=2026)
+    for label, dd_on, robust in [
+        ("No DD (realistic T2+ZZ)", False, False),
+        ("Single-Sign +X DD (realistic T2+ZZ)", True, False),
+        ("Robust Alternating +/-X DD (realistic T2+ZZ)", True, True),
+    ]:
+        qc = build_realistic_34q_bell_finite_pulse(
+            dynamical_decoupling=dd_on, robust_alternating_sign=robust, seed=2026
+        )
         t0 = time.perf_counter()
         r = sim34.run(qc, numa_split=True, min_free_gib=150.0)
         dt = time.perf_counter() - t0
         ax, bx, jx = parse_obs(r.observations[0])
         az, bz, jz = parse_obs(r.observations[1])
-        print(f"  {label:40s} ({dt:5.1f}s, norm={r.norm:.10f}):")
+        print(f"  {label:46s} ({dt:5.1f}s, norm={r.norm:.10f}):")
         print(f"    X-syndrome: Alice={ax*100:.4f}%, Bob={bx*100:.4f}%, Joint(A&B)={jx*100:.5f}%")
         print(f"    Z-syndrome: Alice={az*100:.4f}%, Bob={bz*100:.4f}%, Joint(A&B)={jz*100:.5f}%")
 

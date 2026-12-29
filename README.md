@@ -59,11 +59,16 @@ Two full distance-3 Rotated Surface Code logical qubits (Alice `17q` + Bob `17q`
 
 ### 5. Paper-Grade Realistic IBM Heron r2 Study ([examples/paper_realistic_dd_study.py](examples/paper_realistic_dd_study.py))
 Adding real hardware imperfections (finite echo pulse width with active mid-pulse $ZZ$, `0.032%` echo pulse over-rotation, stochastic $T_1 = 140\ \mu\text{s}$ / $T_2 = 95\ \mu\text{s}$ Markovian dephasing, and `~1.5%` analog microwave readout waves):
-- **LIVE 34q Alice & Bob Bell Pair (`128T`, `norm = 1.0000000000`):**
-  - Alice / Bob X-syndrome clicks drop **`2.87×` / `4.68×`** (`1.109% → 0.386%`, `2.543% → 0.544%`).
-  - Correlated cross-patch failures `P(Alice=1 & Bob=1)` drop **`37.6×`** (`0.08281% → 0.00220%`), eliminating the `2.94×` correlated cross-patch excess down to `1.05×` (independent!).
-  - Honestly exposes the single-sign `X` echo tradeoff: pulse over-rotation adds `+0.41%` to Z-stabilizers (`0.060% → 0.471%`), motivating alternating-sign `±X / XY4` DD.
-- **End-to-End 5-Round Decoded 2D Surface Code `d=3` LER (`30,000` shots, FTLC Decoder):**
+
+**LIVE 34-Qubit Alice & Bob Bell Pair (`128T`, `norm = 1.0000000000`):**
+
+| 34q Realistic Finite-Pulse + Fast $T_2$ Protocol | Alice / Bob X-Syndrome (`ZZ + Z`) | Joint Cross-Patch `P(A=1 & B=1)` | Alice / Bob Z-Syndrome (`Rx` + pulse error) |
+| :--- | :---: | :---: | :---: |
+| No DD (`44.5 s`) | `1.1088%` / `2.5428%` | `0.08281%` (`2.94×` correlated!) | `0.0597%` / `0.0597%` |
+| Single-Sign `+X` DD (`90.5 s`) | `0.3862%` / `0.5436%` | `0.00220%` (`37.6×` lower) | `0.4705%` / `0.4702%` (`+0.41%` penalty!) |
+| **Robust Alternating `±X` DD** (`68.1 s`) | **`0.3852%` / `0.5425%`** (**`2.88×` / `4.69×` lower**) | **`0.00209%`** (**`39.6×` lower**, `1.00×` decoupled!) | **`0.0599%` / `0.0601%`** (**penalty eliminated!**) |
+
+**End-to-End 5-Round Decoded 2D Surface Code `d=3` LER (`30,000` shots, FTLC Decoder):**
   - Baseline (No DD + Hard Readout): **`5.280%`**
   - Finite-Pulse Echo DD + Hard Readout: **`1.810%`** (**`2.92×` lower**)
   - Finite-Pulse Echo DD + **Soft-IQ Analog Wave**: **`0.857%`** (**`6.16×` lower!**)
