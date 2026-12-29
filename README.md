@@ -57,6 +57,17 @@ Two full distance-3 Rotated Surface Code logical qubits (Alice `17q` + Bob `17q`
 | Coherent Noise — **No DD** | `64.78 s` | `1.1436784%` / `1.1436784%` | **`0.0739371%`** (`5.65×` above independent!) | `0.0598689%` |
 | Coherent Noise — **Dual-Patch Echo DD** | `64.50 s` | **`0.0000081%`** / **`0.0000081%`** (**`140,772×` lower!**) | **`0.0000005%`** (**`147,874×` lower!**) | `0.0599569%` |
 
+### 5. Paper-Grade Realistic IBM Heron r2 Study ([examples/paper_realistic_dd_study.py](examples/paper_realistic_dd_study.py))
+Adding real hardware imperfections (finite echo pulse width with active mid-pulse $ZZ$, `0.032%` echo pulse over-rotation, stochastic $T_1 = 140\ \mu\text{s}$ / $T_2 = 95\ \mu\text{s}$ Markovian dephasing, and `~1.5%` analog microwave readout waves):
+- **LIVE 34q Alice & Bob Bell Pair (`128T`, `norm = 1.0000000000`):**
+  - Alice / Bob X-syndrome clicks drop **`2.87×` / `4.68×`** (`1.109% → 0.386%`, `2.543% → 0.544%`).
+  - Correlated cross-patch failures `P(Alice=1 & Bob=1)` drop **`37.6×`** (`0.08281% → 0.00220%`), eliminating the `2.94×` correlated cross-patch excess down to `1.05×` (independent!).
+  - Honestly exposes the single-sign `X` echo tradeoff: pulse over-rotation adds `+0.41%` to Z-stabilizers (`0.060% → 0.471%`), motivating alternating-sign `±X / XY4` DD.
+- **End-to-End 5-Round Decoded 2D Surface Code `d=3` LER (`30,000` shots, FTLC Decoder):**
+  - Baseline (No DD + Hard Readout): **`5.280%`**
+  - Finite-Pulse Echo DD + Hard Readout: **`1.810%`** (**`2.92×` lower**)
+  - Finite-Pulse Echo DD + **Soft-IQ Analog Wave**: **`0.857%`** (**`6.16×` lower!**)
+
 ## Quick Start
 
 ```bash
