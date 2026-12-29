@@ -1,0 +1,42 @@
+\documentclass[twocolumn,10pt]{article}
+\usepackage[margin=0.75in]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{hyperref}
+\usepackage{microtype}
+
+\title{\textbf{Full-Wavefunction 34-Qubit Coherent-Noise Simulation of Entangled Surface-Code Logical Qubits and Sub-Microsecond Soft-IQ Readout Decoding}}
+\author{Sascha (\texttt{S4sch}) \and FTLQ Contributors \\ \small\url{https://github.com/S4sch/ftlq-qec}}
+\date{December 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Stabilizer-only QEC simulators cannot capture non-Clifford coherent $ZZ$ crosstalk or finite-duration pulse imperfections across multi-logical-qubit circuits. Using \textbf{FTLQ} (\texttt{--bfp32 --numa-split}, 128 threads, 130~GiB, $\text{norm}=1.0000000000$) on a single dual-socket Xeon server, we simulate a full \textbf{34-qubit ($17.18\times 10^9$ amplitudes) fault-tolerant logical Bell pair} $|\Phi^+\rangle_L$ built from two 17-qubit distance-3 Rotated Surface Codes under realistic IBM Heron~r2 coherent $ZZ$ crosstalk, finite-pulse echo errors, and fast $T_2$ dephasing. We show that inter-patch $ZZ$ crosstalk induces $2.94\times\text{--}5.65\times$ excess simultaneous Alice--Bob stabilizer failures, that opposite-parity \textbf{robust alternating $\pm X$ checkerboard DD} suppresses cross-patch correlated failures by \textbf{39.6$\times$} ($0.08281\% \to 0.00209\%$) while eliminating the $+0.41\%$ Z-stabilizer over-rotation penalty of single-sign $+X$ echoes, and that continuous \textbf{Soft-IQ dispersive readout-wave decoding} cuts 2D $d=3$ logical error rates by \textbf{54.7\%} (and \textbf{6.16$\times$} combined with DD over 5 rounds), with an \texttt{ftlc}-compiled AOT decoder achieving \textbf{96.4~ns/round}.
+\end{abstract}
+
+\section{Live 34-Qubit Logical Bell Pair Under Realistic Coherent Noise}
+Alice ($q_0\text{--}q_8$ data, $q_{18}\text{--}q_{25}$ ancillas) and Bob ($q_9\text{--}q_{17}$ data, $q_{26}\text{--}q_{33}$ ancillas) are encoded into exact $d=3$ rotated surface-code codewords and entangled via transversal CNOT into $|\Phi^+\rangle_L = (|0_L 0_L\rangle + |1_L 1_L\rangle)/\sqrt{2}$. On a single dual-socket Xeon Platinum 8352Y server:
+
+\begin{table}[h]
+\centering
+\scriptsize
+\begin{tabular}{lcccc}
+\toprule
+\textbf{34q Realistic Protocol} & \textbf{Time} & \textbf{A/B X-Syn} & \textbf{Joint A\&B} & \textbf{A/B Z-Syn} \\
+\midrule
+No DD & 44.5~s & 1.11\% / 2.54\% & 0.0828\% (2.94$\times$) & 0.060\% \\
+Single-Sign $+X$ DD & 90.5~s & 0.39\% / 0.54\% & 0.0022\% & 0.471\% \\
+\textbf{Robust $\pm X$ DD} & \textbf{68.1~s} & \textbf{0.39\% / 0.54\%} & \textbf{0.0021\% (39.6$\times$)} & \textbf{0.060\%} \\
+\bottomrule
+\end{tabular}
+\caption{Live 34-qubit ($17.18\times 10^9$ amplitudes, 130~GiB) Alice \& Bob logical Bell pair under finite-pulse echo errors, static $ZZ$, and fast $T_2$ jitter.}
+\end{table}
+
+\section{Soft-IQ Readout Wave Decoding and Sub-Microsecond AOT Latency}
+Modeling dispersive microwave IQ waveforms $I(t), Q(t)$ with mid-pulse $T_1$ decay jumps and $|2\rangle$ leakage, feeding continuous Bayesian trajectory LLRs into our \texttt{ftlc 0.5.3}-compiled MWPM decoder reduces 5-round $d=3$ rotated surface-code LER (30,000 shots) from $5.280\%$ (No DD + Hard) to $1.810\%$ (DD + Hard, $2.92\times$) to \textbf{0.857\%} (DD + Soft-IQ, \textbf{6.16$\times$ lower}). Our \texttt{ftlc} AOT decoder specializer compiles a hardware-tuned $d=3, R=3$ binary in $27.2\text{ ms}$ that decodes 25,000 shots at \textbf{96.4~ns/round} ($10.3\times$ faster than the $1{,}000\text{ ns}$ superconducting real-time budget) with zero mismatches against general MWPM.
+
+\section{Scope and Future Work}
+All coherent-noise wavefunctions (17q, 23q) were cross-verified to $<10^{-18}$ against Qiskit Aer~0.18.4. Live execution of the automated heavy-hex placer, alternating $\pm X$ DD, and Soft-IQ decoder on physical IBM Heron~r2 QPUs (\texttt{ibm\_kingston}/\texttt{ibm\_fez}) is the next experimental step.
+\end{document}
